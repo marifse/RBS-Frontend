@@ -14,9 +14,9 @@ pipeline {
         S3_BUCKET_PROD = 'rbs-frontend-prod'
         FILE_PATH = './config.ts' // Update this to the file you want to modify and upload
         OLD_URL = 'https://localhost:3001'
-        BACKEND_URL_DEV = 'https://api.dev.wcsaas.com' // The new URL you want to set for dev backend
-        BACKEND_URL_STG = 'https://api.stg.wcsaas.com' // The new URL you want to set for staging backend
-        BACKEND_URL_PROD = 'https://api.prod.wcsaas.com' // The new URL you want to set for production backend
+        BACKEND_URL_DEV = 'https://api.dev.example.com' // The new URL you want to set for dev backend
+        BACKEND_URL_STG = 'https://api.stg.example.com' // The new URL you want to set for staging backend
+        BACKEND_URL_PROD = 'https://api.prod.example.com' // The new URL you want to set for production backend
         BUILD_DIR_DEV = 'build-development'
         BUILD_DIR_STG = 'build-staging'
         BUILD_DIR_PROD = 'build-prod'
@@ -25,7 +25,7 @@ pipeline {
     stages {
         stage('Checkout') {
             steps {
-                git branch: 'main', url: 'https://github.com/marifse/ragflow-frontend1.git'
+                git branch: 'main', url: 'https://github.com/marifse/RBS-Frontend.git'
             }
 
         }
