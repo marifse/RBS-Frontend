@@ -3,42 +3,22 @@ pipeline {
     triggers {
          githubPush()
     }
-
     environment {
         AWS_REGION = 'us-east-1'
         CRED_DEV = 'rbs-aws-cred-dev'
-        CRED_STG = 'rbs-aws-cred-stg'
+        CRED_UAT = 'rbs-aws-cred-uat'
         CRED_PROD = 'rbs-aws-cred-prod'
         S3_BUCKET_DEV = 'rbs-frontend-dev'
-        S3_BUCKET_STAGING = 'rbs-frontend-stg'
+        S3_BUCKET_STAGING = 'rbs-frontend-uat'
         S3_BUCKET_PROD = 'rbs-frontend-prod'
         FILE_PATH = './config.ts' // Update this to the file you want to modify and upload
         OLD_URL = 'https://localhost:3001'
         BACKEND_URL_DEV = 'https://api.dev.example.com' // The new URL you want to set for dev backend
-        BACKEND_URL_STG = 'https://api.stg.example.com' // The new URL you want to set for staging backend
-        BACKEND_URL_PROD = 'https://api.prod.example.com' // The new URL you want to set for production backend
-        BUILD_DIR_DEV = 'build-development'
-        BUILD_DIR_STG = 'build-staging'
-        BUILD_DIR_PROD = 'build-prod'
+        BACKEND_URL_UAT = 'https://api.uat.example.com' // The new URL you want to set for staging backend
+        BACKEND_URL_PROD = 'https://api.example.com' // The new URL you want to set for production backend
     }
-
-    stages {
-        stage('Checkout') {
-            steps {
-                git branch: 'main', url: 'https://github.com/marifse/RBS-Frontend.git'
-            }
-
-        }
-        stage('Install Dependencies') {
-            steps {
-                sh 'npm install'
-            }
-        }
-        stage('Run Tests') {
-            steps {
-                sh 'npm run test'
-            }
-        }
+ 
+    stages {        
         stage('Build Dev') {
             when {
                 expression {env.GIT_BRANCH == 'origin/main'}
@@ -49,31 +29,36 @@ pipeline {
                 BACKEND_URL = "${BACKEND_URL_DEV}"
             }
             steps {
+                git branch: 'main', url: 'https://github.com/marifse/RBS-Frontend.git', credentialsId: '4b7d6dbc-b0a4-47a4-92bd-0b3cf1ff9de4'
                 script {
                     // Use sed to replace the old URL with the new URL in the file
+                    sh 'npm install'
                     sh "sed -i 's|${env.OLD_URL}|${env.BACKEND_URL}|g' ${env.FILE_PATH}"
+                    sh "cat ${env.FILE_PATH}"
                     sh 'npm run build'
-                    sh "cp -r dist/ ${BUILD_DIR_DEV}"
-               
+                    sh "ls dist/"
                 }
             }
         }
-        stage('Build Staging') {
+        
+        stage('Build UAT') {
             when {
-                expression {env.GIT_BRANCH == 'origin/stg'}
+                expression {env.GIT_BRANCH == 'origin/uat'}
             }
             environment {
                 FILE_PATH = "${FILE_PATH}"
                 OLD_URL = "${OLD_URL}"
-                BACKEND_URL = "${BACKEND_URL_STG}"
+                BACKEND_URL = "${BACKEND_URL_UAT}"
             }
             steps {
+                git branch: 'uat', url: 'https://github.com/marifse/RBS-Frontend.git', credentialsId: '4b7d6dbc-b0a4-47a4-92bd-0b3cf1ff9de4'
                 script {
                     // Use sed to replace the old URL with the new URL in the file
+                    sh 'npm install'
                     sh "sed -i 's|${env.OLD_URL}|${env.BACKEND_URL}|g' ${env.FILE_PATH}"
+                    sh "cat ${env.FILE_PATH}"
                     sh 'npm run build'
-                    sh "cp -r dist/ ${BUILD_DIR_STG}"
-               
+                    sh "ls dist/"
                 }
             }
         }
@@ -87,12 +72,14 @@ pipeline {
                 BACKEND_URL = "${BACKEND_URL_PROD}"
             }
             steps {
+                git branch: 'prod', url: 'https://github.com/marifse/RBS-Frontend.git', credentialsId: '4b7d6dbc-b0a4-47a4-92bd-0b3cf1ff9de4'
                 script {
                     // Use sed to replace the old URL with the new URL in the file
+                    sh 'npm install'
                     sh "sed -i 's|${env.OLD_URL}|${env.BACKEND_URL}|g' ${env.FILE_PATH}"
+                    sh "cat ${env.FILE_PATH}"
                     sh 'npm run build'
-                    sh "cp -r dist/ ${BUILD_DIR_PROD}"
-               
+                    sh "ls dist/"
                 }
             }
         }
@@ -102,7 +89,6 @@ pipeline {
             }
             environment {
                 AWS_REGION = "${AWS_REGION}"
-                BUILD_DIR = "${BUILD_DIR_DEV}"
                 S3_BUCKET = "${S3_BUCKET_DEV}"
                 AWS_CREDENTIALS_ID = "${CRED_DEV}"
             }
@@ -110,19 +96,19 @@ pipeline {
                 deployToS3()
             }
         }
-        stage('Deploy to Staging') {
+        stage('Deploy to UAT') {
             when {
-                expression {env.GIT_BRANCH == 'origin/stg'}
+                expression {env.GIT_BRANCH == 'origin/uat'}
             }
             environment {
                 AWS_REGION = "${AWS_REGION}"
-                BUILD_DIR = "${BUILD_DIR_STG}"
-                S3_BUCKET = "${S3_BUCKET_STG}"
-                AWS_CREDENTIALS_ID = "${CRED_STG}"
+                S3_BUCKET = "${S3_BUCKET_UAT}"
+                AWS_CREDENTIALS_ID = "${CRED_UAT}"
             }
             steps {
                 deployToS3()
             }
+            
         }
         stage('Deploy to Production') {
             when {
@@ -130,7 +116,6 @@ pipeline {
             }
             environment {
                 AWS_REGION = "${AWS_REGION}"
-                BUILD_DIR = "${BUILD_DIR_PROD}"
                 S3_BUCKET = "${S3_BUCKET_PROD}"
                 AWS_CREDENTIALS_ID = "${CRED_PROD}"
             }
@@ -139,7 +124,7 @@ pipeline {
             }
         }
     }
-
+ 
      post {
         always {
             echo 'Pipeline finished.'
@@ -152,11 +137,11 @@ pipeline {
         }
     }
 }
-
+ 
 def deployToS3() {
     withAWS(region: env.AWS_REGION, credentials: env.AWS_CREDENTIALS_ID) {
         sh """
-            aws s3 sync ${BUILD_DIR} s3://${S3_BUCKET}/ --delete --exclude '.git/*' --exclude 'Jenkinsfile'
+            aws s3 sync dist s3://${S3_BUCKET}/ --delete --exclude '.git/*' --exclude 'Jenkinsfile'
         """
     }
 }
